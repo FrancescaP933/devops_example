@@ -1,0 +1,57 @@
+name: build-maui-app
+
+run-name: ${{ github.actor}} is running a project build
+
+# specify when this workflow runs/executes we use the on keyword
+on: 
+    workflow_dispatch:
+    push:
+# specify read/write perms for certain actions
+permissions: 
+  contents: read
+  actions: read
+  checks: write
+
+jobs:
+  build-MAUI:
+    runs-on: windows-latest
+    defaults:
+     run:
+     # specify the default shell to use in the os
+       shell: pwsh
+    strategy:
+      matrix:
+        #dotnet-version: ['10.0.x', '9.0.x']
+        dotnet-version: ['10.0.x']
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7.0.3
+      - name: Setup .NET
+        uses: action/setup-dotnet@v6
+        with:
+          dotnet-version: ${{matrix.dotnet-version}}
+      - name: display .net version
+        run: dotnet --version
+      - name:  install maui workload
+        run: dotnet workload install maui
+      - name: Build .net app
+        run: dotnet build src/
+
+      - name: test the build
+        run: |
+          dotnet test /src --no-restore `
+          --logger "trx;logfilename=test_results.trx" `
+          --logger "html;logfilename=test_results.html"
+
+      - name: publish test reports
+        uses: dorny/test-reporter@v3
+        if: success() || failure() #run this step even if the previous step failed
+        with:
+            name: xUnit tests # the name of the check that will be created
+            path: src/TestProject1/Projects/testResults/*.trx
+            reporter: dotnet-trx
+
+
+
+        
+      
